@@ -123,7 +123,7 @@ Option A — Fluent Bit repository:
 sudo tee /etc/yum.repos.d/fluent-bit.repo <<'EOF'
 [fluent-bit]
 name=Fluent Bit
-baseurl=https://packages.fluentbit.io/rockylinux/10/$basearch/
+baseurl=https://packages.fluentbit.io/almalinux/10/$basearch/
 gpgcheck=1
 gpgkey=https://packages.fluentbit.io/fluentbit.key
 enabled=1
@@ -170,9 +170,10 @@ creates the `waf`, `honenode` and `caddy` indexes and the
 **SharpNode Security → Overview** dashboard:
 
 - WAF events, blocked count, broker requests
+- Caddy requests, edge HTTP status over time, top edge hosts
 - WAF actions over time (area chart)
 - Top source IPs (pie chart)
-- Recent WAF blocks
+- Recent edge requests and WAF blocks
 - Broker activity
 
 The dashboard uses the dark theme plus `sharpnode.css` for the gold/black
