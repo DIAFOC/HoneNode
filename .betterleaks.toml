@@ -2,6 +2,12 @@
 useDefault = true
 
 [[allowlists]]
+description = "Example environment files contain placeholders, not credentials"
+paths = [
+  '''deploy/security-stack/\.env\.example''',
+]
+
+[[allowlists]]
 description = "Test fixtures, documentation examples and the STRIDE evidence"
 paths = [
   '''backend/crates/honenode/src/tests\.rs''',
