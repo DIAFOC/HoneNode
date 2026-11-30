@@ -10,7 +10,7 @@
 # =============================================================================
 
 # Builder is pinned to a minor release; bump deliberately with the lockfile.
-FROM docker.io/library/rust:1.99-alpine AS build
+FROM docker.io/library/rust:1.100-alpine AS build
 
 # build-base supplies musl-dev, gcc and make; sqlx's bundled SQLite is
 # compiled here too, so a C toolchain and the SQLite headers are required.
