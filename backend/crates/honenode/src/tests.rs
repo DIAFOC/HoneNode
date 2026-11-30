@@ -86,7 +86,13 @@ fn service_view(slug: &str, kind: ServiceKind) -> ServiceView {
         state: ServiceState::Running,
         observed_state: None,
         observed_at: None,
-        unit_name: format!("{slug}-web"),
+        unit_name: match kind {
+            ServiceKind::Web => format!("{slug}-site"),
+            ServiceKind::Database => format!("{slug}-db"),
+            ServiceKind::Storage => format!("{slug}-vault"),
+            ServiceKind::Git => format!("{slug}-git"),
+            ServiceKind::Container => format!("{slug}-container"),
+        },
         ports_json: match kind {
             ServiceKind::Database => serde_json::json!({"database": 15_521}).to_string(),
             ServiceKind::Storage => serde_json::json!({"web": 19_091}).to_string(),
@@ -711,7 +717,13 @@ async fn public_service_access_preserves_tenant_domain_urls() {
     let service = service_view("t91", ServiceKind::Web);
     assert_eq!(
         web::layout::public_url(&state.config, &service).as_deref(),
-        Some("https://t91.content.example.org/")
+        Some("https://t91-site.content.example.org/")
+    );
+
+    let container = service_view("t91", ServiceKind::Container);
+    assert_eq!(
+        web::layout::public_url(&state.config, &container).as_deref(),
+        Some("https://t91-container.content.example.org/")
     );
 }
 

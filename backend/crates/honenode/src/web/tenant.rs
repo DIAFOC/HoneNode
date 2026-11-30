@@ -842,6 +842,55 @@ pub async fn service_action(
     ) {
         return Err(AppError::Forbidden);
     }
+    if action == "publish" {
+        if service.kind == ServiceKind::Database {
+            return Err(AppError::BadRequest(
+                "las bases de datos no publican vhosts HTTP".to_string(),
+            ));
+        }
+        let ports: serde_json::Value = serde_json::from_str(&service.ports_json)
+            .map_err(|_| AppError::Internal(anyhow::anyhow!("invalid service ports")))?;
+        let port = ports
+            .get("web")
+            .and_then(|value| value.as_u64())
+            .filter(|port| (1..=65535).contains(port))
+            .ok_or_else(|| AppError::BadRequest("el servicio no tiene puerto web".to_string()))?;
+        let hostname = format!("{}.{}", service.unit_name, state.config.tenant_domain);
+        let request = broker::Request::EdgeReload {
+            tenant_id: tenant.slug.clone(),
+            service: service.unit_name.clone(),
+            hostname,
+            upstream: format!("127.0.0.1:{port}"),
+        };
+        let context = audit::Context::from_headers(&headers);
+        let broker_context = context.broker_context(&principal)?;
+        let outcome = state
+            .broker
+            .call_ok_with_context(&request, &broker_context)
+            .await;
+        context
+            .record(
+                &state.db,
+                Event {
+                    tenant_id: Some(tenant_id),
+                    actor_type: "account",
+                    actor_id: Some(&principal.account.number),
+                    action: "edge.reload",
+                    resource_type: Some("service"),
+                    resource_id: Some(&service.unit_name),
+                    outcome: if outcome.is_ok() { "ok" } else { "failed" },
+                    reason: outcome
+                        .as_ref()
+                        .err()
+                        .map(|error| error.to_string())
+                        .as_deref(),
+                },
+            )
+            .await?;
+        outcome?;
+        return Ok(Redirect::to(&format!("/portal/services/{}", service.id)).into_response());
+    }
+
     let request = match action.as_str() {
         "start" => broker::Request::ServiceStart {
             tenant_id: tenant.slug.clone(),

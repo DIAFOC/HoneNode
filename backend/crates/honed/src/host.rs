@@ -406,15 +406,6 @@ impl ServiceKind {
         }
     }
 
-    fn http_port(self, tenant_number: u32) -> Option<u32> {
-        let base = match self {
-            Self::Web => 18_000,
-            Self::Storage => 19_000,
-            Self::Git => 20_000,
-            Self::Database | Self::Container => return None,
-        };
-        Some(base + tenant_number)
-    }
 }
 
 pub struct Envelope {
@@ -1735,16 +1726,20 @@ pub fn edge_reload(
     let body = std::fs::read_to_string(&path).map_err(|error| error.to_string())?;
     let envelope = crate::policy::load(config)?.validate_activation(&reservation, &body)?;
     validate_unit_layout(config, slug, unit, &body, &envelope)?;
-    if envelope.kind == ServiceKind::Container {
-        let info = crate::containers::inspect(config, slug, unit)?;
-        let expected_hostname = format!("{unit}.{}", config.tenant_domain);
-        let expected_upstream = format!("127.0.0.1:{}", info.host_port);
-        if !valid_hostname(hostname) || hostname != expected_hostname || upstream != expected_upstream {
-            return Err("generic edge endpoint does not match committed container".to_string());
-        }
+    let expected_port = if envelope.kind == ServiceKind::Container {
+        crate::containers::inspect(config, slug, unit)?.host_port
     } else {
-        validate_edge_request(config, slug, unit, envelope.kind, hostname, upstream)?;
-    }
+        published_port(&body)?.ok_or_else(|| "service has no published port".to_string())?
+    };
+    validate_edge_request(
+        config,
+        slug,
+        unit,
+        envelope.kind,
+        hostname,
+        upstream,
+        &format!("127.0.0.1:{expected_port}"),
+    )?;
     service_status(config, slug, unit)?;
 
     let sites = config.caddy_dir.join("sites");
@@ -1762,10 +1757,7 @@ pub fn edge_reload(
          \t\t-Server\n\
          \t}}\n\
          \tlog {{\n\
-         \t\toutput file /var/log/caddy/{hostname}-access.log {{\n\
-         \t\t\troll_size 50MiB\n\
-         \t\t\troll_keep 10\n\
-         \t\t}}\n\
+         \t\toutput net 127.0.0.1:24224\n\
          \t\tformat json\n\
          \t}}\n\
          }}\n"
@@ -1806,6 +1798,7 @@ fn validate_edge_request(
     kind: ServiceKind,
     hostname: &str,
     upstream: &str,
+    expected_upstream: &str,
 ) -> Result<(), String> {
     crate::validate_unit_name(slug, unit)?;
     if kind == ServiceKind::Database {
@@ -1814,22 +1807,15 @@ fn validate_edge_request(
     if !valid_hostname(hostname) || !valid_upstream(upstream) {
         return Err("invalid hostname or upstream".to_string());
     }
-
-    let number = tenant_number(slug).ok_or_else(|| "invalid tenant_id".to_string())?;
     if !config.tenants.iter().any(|tenant| tenant == slug) {
         return Err("hostname tenant is outside the node allowlist".to_string());
     }
-    let expected_hostname = format!("{slug}.{}", config.tenant_domain);
-    let expected_upstream = format!(
-        "127.0.0.1:{}",
-        kind.http_port(number)
-            .ok_or_else(|| "database services cannot publish HTTP vhosts".to_string())?
-    );
+    let expected_hostname = format!("{unit}.{}", config.tenant_domain);
     if hostname != expected_hostname {
-        return Err("hostname is outside the tenant's assigned vhost".to_string());
+        return Err("hostname is outside the service's assigned vhost".to_string());
     }
     if upstream != expected_upstream {
-        return Err("upstream is not the tenant's assigned loopback port for this service kind".to_string());
+        return Err("upstream is not the service's committed loopback port".to_string());
     }
     Ok(())
 }
@@ -2568,7 +2554,7 @@ mod tests {
     #[test]
     fn edge_publishing_is_bound_to_request_tenant_owned_service_and_exact_endpoint() {
         let config = config();
-        for (kind, upstream) in [
+        for (kind, expected_upstream) in [
             (ServiceKind::Web, "127.0.0.1:18001"),
             (ServiceKind::Storage, "127.0.0.1:19001"),
             (ServiceKind::Git, "127.0.0.1:20001"),
@@ -2578,8 +2564,9 @@ mod tests {
                 "t01",
                 "t01-site",
                 kind,
-                "t01.tenants.example",
-                upstream
+                "t01-site.tenants.example",
+                expected_upstream,
+                expected_upstream,
             )
             .is_ok());
             assert!(validate_edge_request(
@@ -2587,46 +2574,52 @@ mod tests {
                 "t01",
                 "t01-site",
                 kind,
-                "t01.tenants.example",
-                "127.0.0.1:18001"
+                "t01-site.tenants.example",
+                "127.0.0.1:18001",
+                expected_upstream,
             )
             .is_err() == (kind != ServiceKind::Web));
         }
-        for (tenant, unit, kind, hostname, upstream) in [
+        for (tenant, unit, kind, hostname, upstream, expected_upstream) in [
             (
                 "t01",
                 "t01-site",
                 ServiceKind::Database,
-                "t01.tenants.example",
+                "t01-site.tenants.example",
+                "127.0.0.1:18001",
                 "127.0.0.1:18001",
             ),
             (
                 "t01",
                 "t02-site",
                 ServiceKind::Web,
-                "t02.tenants.example",
+                "t02-site.tenants.example",
+                "127.0.0.1:18002",
                 "127.0.0.1:18002",
             ),
             (
                 "t01",
                 "t01-site",
                 ServiceKind::Web,
-                "t02.tenants.example",
+                "t02-site.tenants.example",
                 "127.0.0.1:18002",
+                "127.0.0.1:18001",
             ),
             (
                 "t01",
                 "t01-site",
                 ServiceKind::Web,
-                "t01.tenants.example",
+                "t01-site.tenants.example",
                 "127.0.0.1:18002",
+                "127.0.0.1:18001",
             ),
             (
                 "t01",
                 "t01-site",
                 ServiceKind::Web,
-                "t01.tenants.example",
+                "t01-site.tenants.example",
                 "10.0.0.1:18001",
+                "127.0.0.1:18001",
             ),
             (
                 "t01",
@@ -2634,11 +2627,19 @@ mod tests {
                 ServiceKind::Web,
                 "t01.evil.example",
                 "127.0.0.1:18001",
+                "127.0.0.1:18001",
             ),
         ] {
-            assert!(
-                validate_edge_request(&config, tenant, unit, kind, hostname, upstream).is_err()
-            );
+            assert!(validate_edge_request(
+                &config,
+                tenant,
+                unit,
+                kind,
+                hostname,
+                upstream,
+                expected_upstream,
+            )
+            .is_err());
         }
     }
 

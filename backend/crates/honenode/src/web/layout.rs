@@ -280,10 +280,10 @@ pub fn observation_is_active(
 pub fn public_url(config: &Config, service: &ServiceView) -> Option<String> {
     match config.service_access {
         ServiceAccess::Public => match service.kind {
-            ServiceKind::Database | ServiceKind::Container => None,
+            ServiceKind::Database => None,
             _ => Some(format!(
                 "https://{}.{}/",
-                service.tenant_slug, config.tenant_domain
+                service.unit_name, config.tenant_domain
             )),
         },
         ServiceAccess::Loopback => {
