@@ -60,14 +60,6 @@ pub const ENTRIES: &[TrustedImage] = &[
     // Generic containers. All run as a non-root UID with one managed volume and
     // no egress.
     TrustedImage {
-        name: "Uptime Kuma",
-        purpose: "Monitorización de disponibilidad con panel web",
-        reference: "docker.io/louislam/uptime-kuma:1",
-        registry_url: "https://hub.docker.com/r/louislam/uptime-kuma",
-        kind: "container",
-        demo: false,
-    },
-    TrustedImage {
         name: "Node-RED",
         purpose: "Automatización visual de flujos",
         reference: "docker.io/nodered/node-red:5",

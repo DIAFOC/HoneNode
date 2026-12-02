@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/honenode", "crates/honed"]
 
 [workspace.package]
-version = "0.8.8"
+version = "0.8.11"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

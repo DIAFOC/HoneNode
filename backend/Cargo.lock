@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "honed"
-version = "0.8.8"
+version = "0.8.11"
 dependencies = [
  "bcrypt",
  "libc",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "honenode"
-version = "0.8.8"
+version = "0.8.11"
 dependencies = [
  "anyhow",
  "argon2",
