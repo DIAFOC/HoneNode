@@ -1,30 +1,30 @@
-//! Curated trusted-registry index shown to tenants for peace of mind.
+//! Curated index of images the agent can actually run under the current model:
+//! the four fixed templates plus non-root generic containers. This is
+//! documentation, not authorization: provisioning still validates every image
+//! against the live root catalogue (`allowed_registries` + approved references).
 //!
-//! This is documentation, not authorization: provisioning still validates every
-//! image against the live root catalogue (`allowed_registries` + approved
-//! references). Links point at the upstream registry page of each image and are
-//! never used to import, search or pull anything.
+//! Every entry must be deployable as-is. Reference-only upstreams (DNS servers,
+//! one-shot CLIs, images that need root or egress) do not belong here.
 
 pub struct TrustedImage {
     /// Human label of the workload.
     pub name: &'static str,
     /// What the tenant would use it for.
     pub purpose: &'static str,
-    /// Fully qualified reference the platform deploys today (or the maintained
-    /// upstream reference for reference-only entries).
+    /// Fully qualified reference the platform deploys today.
     pub reference: &'static str,
     /// Upstream registry page of the image.
     pub registry_url: &'static str,
-    /// Platform service kind it maps to, or `tool` for reference-only entries.
+    /// Platform service kind it maps to.
     pub kind: &'static str,
     /// True for the four demo services of the hosting presentation.
     pub demo: bool,
-    /// Constraints worth reading before deploying (egress, archived upstream…).
-    pub note: &'static str,
 }
 
-/// Verified against the upstream publishers on 2026-11-17.
+/// Verified against the upstream registries on 2026-12-02.
 pub const ENTRIES: &[TrustedImage] = &[
+    // The four fixed templates. References are pinned and intentionally not
+    // bumped with the generic-container list.
     TrustedImage {
         name: "Blog de desarrollador",
         purpose: "Sitio estático servido por nginx sin privilegios",
@@ -32,7 +32,6 @@ pub const ENTRIES: &[TrustedImage] = &[
         registry_url: "https://hub.docker.com/r/nginxinc/nginx-unprivileged",
         kind: "web",
         demo: true,
-        note: "Imagen aprobada de la plantilla web; el contenido vive en el volumen del inquilino.",
     },
     TrustedImage {
         name: "Base de datos de la tienda",
@@ -41,7 +40,6 @@ pub const ENTRIES: &[TrustedImage] = &[
         registry_url: "https://hub.docker.com/_/postgres",
         kind: "database",
         demo: true,
-        note: "Publicación exclusiva en loopback; la consola la media el operador.",
     },
     TrustedImage {
         name: "Bóveda de archivos",
@@ -50,7 +48,6 @@ pub const ENTRIES: &[TrustedImage] = &[
         registry_url: "https://hub.docker.com/r/filebrowser/filebrowser",
         kind: "storage",
         demo: true,
-        note: "Upstream archivado: exige decisión de seguridad del operador antes de producción.",
     },
     TrustedImage {
         name: "Forja git",
@@ -59,60 +56,98 @@ pub const ENTRIES: &[TrustedImage] = &[
         registry_url: "https://codeberg.org/forgejo/-/packages/container/forgejo",
         kind: "git",
         demo: true,
-        note: "SSH de git en el puerto dedicado del inquilino (excepción aprobada).",
+    },
+    // Generic containers. All run as a non-root UID with one managed volume and
+    // no egress.
+    TrustedImage {
+        name: "Uptime Kuma",
+        purpose: "Monitorización de disponibilidad con panel web",
+        reference: "docker.io/louislam/uptime-kuma:1",
+        registry_url: "https://hub.docker.com/r/louislam/uptime-kuma",
+        kind: "container",
+        demo: false,
     },
     TrustedImage {
-        name: "whoami",
-        purpose: "Eco HTTP para probar publicación y rutas",
-        reference: "docker.io/traefik/whoami:v1.12.0",
-        registry_url: "https://hub.docker.com/r/traefik/whoami",
-        kind: "tool",
+        name: "Node-RED",
+        purpose: "Automatización visual de flujos",
+        reference: "docker.io/nodered/node-red:5",
+        registry_url: "https://hub.docker.com/r/nodered/node-red",
+        kind: "container",
         demo: false,
-        note: "Referencia de prueba; ya demostrada en el laboratorio.",
     },
     TrustedImage {
-        name: "MariaDB",
-        purpose: "Base de datos compatible con MySQL",
-        reference: "docker.io/library/mariadb:11",
-        registry_url: "https://hub.docker.com/_/mariadb",
-        kind: "database",
+        name: "n8n",
+        purpose: "Automatización de flujos de trabajo",
+        reference: "docker.io/n8nio/n8n:2",
+        registry_url: "https://hub.docker.com/r/n8nio/n8n",
+        kind: "container",
         demo: false,
-        note: "Imagen oficial de Docker Library; fija la etiqueta menor antes de producción.",
     },
     TrustedImage {
-        name: "Bruno CLI",
-        purpose: "Ejecutar colecciones de API (brunoapi)",
-        reference: "docker.io/usebruno/cli:latest",
-        registry_url: "https://hub.docker.com/r/usebruno/cli",
-        kind: "tool",
+        name: "Trilium Notes",
+        purpose: "Notas jerárquicas con editor web",
+        reference: "docker.io/triliumnext/trilium:v0.108.0",
+        registry_url: "https://hub.docker.com/r/triliumnext/trilium",
+        kind: "container",
         demo: false,
-        note: "Editor verificado de Docker Hub; corre como UID 1000. Ejecuta la colección y termina: no es un servicio residente, y para alcanzar un objetivo necesita que este sea alcanzable desde su red.",
     },
     TrustedImage {
-        name: "OWASP ZAP",
-        purpose: "DAST contra objetivos autorizados",
-        reference: "ghcr.io/zaproxy/zaproxy:stable",
-        registry_url: "https://github.com/zaproxy/zaproxy/pkgs/container/zaproxy",
-        kind: "tool",
+        name: "Memos",
+        purpose: "Notas rápidas y diario personal",
+        reference: "docker.io/neosmemo/memos:26.11.3",
+        registry_url: "https://hub.docker.com/r/neosmemo/memos",
+        kind: "container",
         demo: false,
-        note: "Mantenimiento activo del equipo ZAP. Requiere alcance al objetivo: dentro del modelo sin egreso solo escanea lo alcanzable desde su propia red.",
     },
     TrustedImage {
-        name: "CoreDNS",
-        purpose: "DNS autoritativo para una zona propia",
-        reference: "docker.io/coredns/coredns",
-        registry_url: "https://hub.docker.com/_/coredns",
-        kind: "dns",
+        name: "Actual Budget",
+        purpose: "Presupuesto personal con panel web",
+        reference: "docker.io/actualbudget/actual-server:latest",
+        registry_url: "https://hub.docker.com/r/actualbudget/actual-server",
+        kind: "container",
         demo: false,
-        note: "Viable como servidor autoritativo (solo entrada). La recursión requiere egreso, y un puerto 53/UDP público contradice el modelo de borde: expón DNS-over-HTTPS a través de Caddy o mantenlo en loopback.",
     },
     TrustedImage {
-        name: "2FAuth",
-        purpose: "Resolver TOTP de 2FA autoalojado",
-        reference: "docker.io/2fauth/2fauth",
-        registry_url: "https://hub.docker.com/r/2fauth/2fauth",
-        kind: "totp",
+        name: "code-server",
+        purpose: "VS Code en el navegador",
+        reference: "docker.io/codercom/code-server:4.146.0",
+        registry_url: "https://hub.docker.com/r/codercom/code-server",
+        kind: "container",
         demo: false,
-        note: "Web app solo de entrada, UID 1000, datos en SQLite: encaja con el modelo sin egreso.",
+    },
+    TrustedImage {
+        name: "pgweb",
+        purpose: "Consola SQL web para PostgreSQL",
+        reference: "docker.io/sosedoff/pgweb:0.17.0",
+        registry_url: "https://hub.docker.com/r/sosedoff/pgweb",
+        kind: "container",
+        demo: false,
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::images::ImageReference;
+
+    #[test]
+    fn every_entry_is_a_deployable_reference() {
+        for entry in ENTRIES {
+            assert!(
+                matches!(
+                    entry.kind,
+                    "web" | "database" | "storage" | "git" | "container"
+                ),
+                "{} has a non-deployable kind {}",
+                entry.name,
+                entry.kind
+            );
+            assert!(
+                ImageReference::parse(entry.reference).is_some(),
+                "{} has an invalid reference {}",
+                entry.name,
+                entry.reference
+            );
+        }
+    }
+}

@@ -761,7 +761,6 @@ pub struct TrustedRow {
     pub registry_url: String,
     pub kind: String,
     pub demo: bool,
-    pub note: String,
 }
 
 #[derive(Template)]
@@ -792,7 +791,6 @@ pub async fn registry_page(State(state): State<AppState>, current: Current) -> A
             registry_url: entry.registry_url.to_string(),
             kind: entry.kind.to_string(),
             demo: entry.demo,
-            note: entry.note.to_string(),
         })
         .collect();
 

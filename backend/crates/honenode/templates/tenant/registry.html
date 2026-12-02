@@ -5,8 +5,9 @@
   <div>
     <h1>Registro de imágenes de confianza</h1>
     <p class="lede">
-      Referencias verificadas con su editor upstream, para tu tranquilidad. Este índice es
-      documentación: cada despliegue sigue validándose contra la política en vivo del operador.
+      Solo imágenes que el agente puede ejecutar con el modelo actual: las cuatro plantillas
+      fijas y contenedores genéricos sin privilegios. Cada despliegue se valida otra vez
+      contra la política en vivo del operador.
     </p>
   </div>
   <a class="button" href="/portal/images">Catálogo de imágenes</a>
@@ -27,7 +28,6 @@
     <dl class="resource-list">
       <div><dt>Uso</dt><dd>{{ row.purpose }}</dd></div>
       <div><dt>Referencia</dt><dd class="mono">{{ row.reference }}</dd></div>
-      <div><dt>Nota</dt><dd>{{ row.note }}</dd></div>
     </dl>
     <div class="panel-actions">
       <a href="{{ row.registry_url }}" target="_blank" rel="noopener noreferrer">Registro upstream</a>
